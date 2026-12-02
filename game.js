@@ -15,6 +15,7 @@
   const dispatchCard = document.querySelector('.dispatch-card');
   const startButton = document.getElementById('start-button');
   const toast = document.getElementById('delivery-toast');
+  const roadblockAlert = document.getElementById('roadblock-alert');
   const soundButton = document.querySelector('.sound-toggle');
   const keys = new Set();
   const player = { x: .5, y: .75, angle: 0, speed: 184, moving: false };
@@ -42,8 +43,11 @@
     { x: .37, y: .746, w: .06, h: .04, type: 'planter' },
     { x: .60, y: .20, w: .06, h: .04, type: 'planter' }
   ];
-  const blockedRoads = [
-    { x: .365, y: .59, w: .018, h: .065 }
+  const roadblocks = [
+    { x: .365, y: .59, w: .018, h: .065, type: 'construction', label: 'Construction barriers', phase: 0, activeDuration: 8, cycle: 24, active: false },
+    { x: .475, y: .455, w: .05, h: .038, type: 'fallen-object', label: 'Fallen objects', phase: 6, activeDuration: 8, cycle: 24, active: false },
+    { x: .407, y: .337, w: .024, h: .07, type: 'closed-gate', label: 'Closed gates', phase: 12, activeDuration: 8, cycle: 24, active: false },
+    { x: .625, y: .505, w: .075, h: .03, type: 'emergency', label: 'Emergency blockades', phase: 18, activeDuration: 8, cycle: 24, active: false }
   ];
   const trees = [
     [.375, .17], [.625, .17], [.37, .255], [.625, .27],
@@ -61,6 +65,7 @@
   let lastTime = 0;
   let animationTime = 0;
   let deliveryEffectStartedAt = null;
+  let missionElapsed = 0;
   let toastTimer = 0;
   let audioContext = null;
   let soundEnabled = false;
@@ -419,28 +424,109 @@
     }
   }
 
-  function drawBlockedRoads() {
-    for (const closure of blockedRoads) {
-      const x = X(closure.x);
-      const y = Y(closure.y);
-      const w = X(closure.w);
-      const h = Y(closure.h);
-      roundedRect(x - 3, y - 3, w + 6, h + 6, 3, '#544c3e');
-      roundedRect(x, y, w, h, 2, '#c47c4c', '#765a40');
+  function drawRoadblocks() {
+    for (const roadblock of roadblocks) {
+      if (!roadblock.active) continue;
+      const x = X(roadblock.x);
+      const y = Y(roadblock.y);
+      const w = X(roadblock.w);
+      const h = Y(roadblock.h);
+      const centerX = x + w / 2;
+      const centerY = y + h / 2;
+
       ctx.save();
-      ctx.beginPath();
-      ctx.rect(x, y, w, h);
-      ctx.clip();
-      ctx.strokeStyle = '#f3e4bd';
-      ctx.lineWidth = Math.max(2, width * .004);
-      for (let offset = -h; offset < w + h; offset += Math.max(8, width * .018)) {
+      if (roadblock.type === 'construction') {
+        roundedRect(x - 3, y - 3, w + 6, h + 6, 3, '#544c3e');
+        roundedRect(x, y, w, h, 2, '#c47c4c', '#765a40');
         ctx.beginPath();
-        ctx.moveTo(x + offset, y + h);
-        ctx.lineTo(x + offset + h, y);
+        ctx.rect(x, y, w, h);
+        ctx.clip();
+        ctx.strokeStyle = '#f3e4bd';
+        ctx.lineWidth = Math.max(2, width * .004);
+        for (let offset = -h; offset < w + h; offset += Math.max(8, width * .018)) {
+          ctx.beginPath();
+          ctx.moveTo(x + offset, y + h);
+          ctx.lineTo(x + offset + h, y);
+          ctx.stroke();
+        }
+      } else if (roadblock.type === 'fallen-object') {
+        ctx.translate(centerX, centerY);
+        ctx.rotate(-.16);
+        roundedRect(-w * .56, -h * .38, w * 1.12, h * .76, h * .3, '#65513a', '#463c2d');
+        ctx.strokeStyle = '#a88657';
+        ctx.lineWidth = Math.max(1.5, width * .003);
+        ctx.beginPath();
+        ctx.moveTo(-w * .35, -h * .05);
+        ctx.lineTo(w * .3, -h * .05);
+        ctx.moveTo(-w * .12, -h * .34);
+        ctx.lineTo(-w * .22, -h * .62);
+        ctx.moveTo(w * .15, h * .28);
+        ctx.lineTo(w * .28, h * .55);
         ctx.stroke();
+      } else if (roadblock.type === 'closed-gate') {
+        roundedRect(x - 2, y - 2, w + 4, h + 4, 2, '#3f4a43');
+        roundedRect(x, y, w, h, 2, '#b8b8a0', '#4b5548');
+        ctx.strokeStyle = '#667164';
+        ctx.lineWidth = Math.max(1, width * .002);
+        ctx.beginPath();
+        ctx.moveTo(x + w * .25, y + 1);
+        ctx.lineTo(x + w * .25, y + h - 1);
+        ctx.moveTo(x + w * .75, y + 1);
+        ctx.lineTo(x + w * .75, y + h - 1);
+        ctx.stroke();
+      } else {
+        roundedRect(x - 3, y - 2, w + 6, h + 4, 3, '#343d42', '#e7d2a3');
+        ctx.beginPath();
+        ctx.rect(x, y, w, h);
+        ctx.clip();
+        ctx.fillStyle = '#f1ead3';
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeStyle = '#cf7658';
+        ctx.lineWidth = Math.max(2, width * .005);
+        for (let offset = -h; offset < w + h; offset += Math.max(8, width * .02)) {
+          ctx.beginPath();
+          ctx.moveTo(x + offset, y + h);
+          ctx.lineTo(x + offset + h, y);
+          ctx.stroke();
+        }
+        const beaconRadius = Math.max(1.5, width * .003);
+        ctx.fillStyle = Math.sin(animationTime * .012) > 0 ? '#f05d52' : '#5eb9e8';
+        ctx.beginPath();
+        ctx.arc(centerX, centerY, beaconRadius, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.restore();
     }
+  }
+
+  function updateRoadblockStatus() {
+    const activeRoadblocks = roadblocks.filter((roadblock) => roadblock.active);
+    const count = activeRoadblocks.length;
+    roadblockAlert.classList.toggle('hidden', count === 0);
+    if (!count) return;
+
+    roadblockAlert.textContent = `${count} ROADBLOCK${count === 1 ? '' : 'S'} ACTIVE · FIND A DETOUR`;
+    roadblockAlert.setAttribute('aria-label', `Active roadblocks: ${activeRoadblocks.map((roadblock) => roadblock.label).join(', ')}. Find another route.`);
+  }
+
+  function updateRoadblocks() {
+    const spriteScale = getSpriteScale();
+    const radiusX = 18 * spriteScale / width;
+    const radiusY = 18 * spriteScale / height;
+    let changed = false;
+
+    for (const roadblock of roadblocks) {
+      const timeSincePhase = missionElapsed - roadblock.phase;
+      const scheduledActive = timeSincePhase >= 0 && timeSincePhase % roadblock.cycle < roadblock.activeDuration;
+      const playerOverlaps = overlapsRect(player.x, player.y, radiusX, radiusY, roadblock);
+      const shouldBeActive = scheduledActive && (roadblock.active || !playerOverlaps);
+      if (roadblock.active !== shouldBeActive) {
+        roadblock.active = shouldBeActive;
+        changed = true;
+      }
+    }
+
+    if (changed) updateRoadblockStatus();
   }
 
   function drawRoute() {
@@ -621,12 +707,12 @@
     drawGround();
     drawRoads();
     drawBoundary();
-    drawBlockedRoads();
     drawRoute();
     for (const tree of trees) drawTree(tree[0], tree[1], .016);
     for (const building of buildings) drawBuilding(building);
     for (const obstacle of obstacles) drawObstacle(obstacle);
     drawSmallDetails();
+    drawRoadblocks();
     drawMarker(pickup, 'pickup', time);
     drawMarker(dropoff, 'dropoff', time);
     drawCourier(time);
@@ -657,8 +743,8 @@
     for (const obstacle of obstacles) {
       if (overlapsRect(x, y, radiusX, radiusY, obstacle)) return true;
     }
-    for (const closure of blockedRoads) {
-      if (overlapsRect(x, y, radiusX, radiusY, closure)) return true;
+    for (const roadblock of roadblocks) {
+      if (roadblock.active && overlapsRect(x, y, radiusX, radiusY, roadblock)) return true;
     }
     for (const [treeX, treeY] of trees) {
       if (circleOverlapsPlayer(treeX, treeY, Math.max(4, width * .016), x, y, radiusX, radiusY)) return true;
@@ -680,6 +766,9 @@
       player.moving = false;
       return;
     }
+    missionElapsed += delta;
+    updateRoadblocks();
+
     const left = keys.has('ArrowLeft') || keys.has('a') || keys.has('A');
     const right = keys.has('ArrowRight') || keys.has('d') || keys.has('D');
     const up = keys.has('ArrowUp') || keys.has('w') || keys.has('W');
@@ -782,6 +871,8 @@
   startButton.addEventListener('click', () => {
     if (active) return;
     active = true;
+    missionElapsed = 0;
+    updateRoadblocks();
     dispatchCard.classList.add('is-active');
     startButton.querySelector('span').textContent = 'Route in progress';
     startButton.querySelector('span:last-child').textContent = '✓';
