@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080d1b">
+  <meta name="description" content="A small, atmospheric arcade game. Collect the light and dodge the dark.">
+  <title>Starfall — A Tiny Arcade Adventure</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game-shell">
+    <header class="topbar">
+      <a class="wordmark" href="#" aria-label="Starfall home"><span class="wordmark-icon">✳</span> STARFALL</a>
+      <span class="topbar-note">A LITTLE ARCADE ADVENTURE</span>
+      <button class="sound-toggle" type="button" aria-label="Toggle sound" aria-pressed="false">
+        <span class="sound-icon" aria-hidden="true">♪</span><span class="sound-label">SOUND OFF</span>
+      </button>
+    </header>
+
+    <section class="game-frame" aria-label="Starfall game">
+      <canvas id="game-canvas" aria-label="Starfall game canvas"></canvas>
+
+      <div class="game-hud" aria-live="polite">
+        <div class="hud-item"><span class="hud-label">SCORE</span><span class="hud-value" id="score">0000</span></div>
+        <div class="hud-center"><span class="level-indicator"><span class="status-dot"></span> <span id="status">READY WHEN YOU ARE</span></span></div>
+        <div class="hud-item hud-right"><span class="hud-label">BEST</span><span class="hud-value" id="best">0000</span></div>
+      </div>
+
+      <div class="overlay" id="overlay">
+        <div class="title-card">
+          <div class="eyebrow"><span class="eyebrow-line"></span> A GAME FOR THE IN-BETWEEN <span class="eyebrow-line"></span></div>
+          <div class="title-mark" aria-hidden="true"><span class="orbit orbit-one"></span><span class="orbit orbit-two"></span><span class="title-star">✳</span></div>
+          <h1>STARFALL<span class="title-period">.</span></h1>
+          <p class="tagline">Find your light. Keep it close.</p>
+          <p class="intro-copy">Drift through the quiet, gather falling stars,<br>and steer clear of the shadows.</p>
+          <button class="start-button" id="start-button" type="button">
+            <span>Start game</span><span class="button-arrow" aria-hidden="true">↗</span>
+          </button>
+          <div class="control-hint"><span class="keycap">←</span><span class="keycap">→</span><span>or</span><span class="keycap key-wide">A</span><span class="keycap key-wide">D</span><span>to move</span></div>
+        </div>
+        <div class="corner-note">01 <span class="corner-rule"></span> ENDLESS MODE</div>
+      </div>
+
+      <div class="game-over hidden" id="game-over">
+        <div class="game-over-card">
+          <span class="eyebrow">THE NIGHT GOES ON</span>
+          <h2>Not quite<br>your night<span class="title-period">.</span></h2>
+          <p>You collected <strong id="final-score">0</strong> stars.</p>
+          <button class="start-button" id="again-button" type="button"><span>Try again</span><span class="button-arrow" aria-hidden="true">↗</span></button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>MADE FOR THE NIGHT SKY <span class="footer-star">✳</span></span>
+      <span class="footer-center">COLLECT THE STARS <span class="footer-dash">—</span> AVOID THE SHADOWS</span>
+      <span class="footer-right">A TINY GAME BY YOU</span>
+    </footer>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>
