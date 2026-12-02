@@ -130,8 +130,8 @@ button { font: inherit; }
 .legend-dot { width: 7px; height: 7px; border: 2px solid #263d31; border-radius: 50%; background: var(--mint); }
 .legend-drop { border-color: #53401d; background: var(--amber); }
 .legend-square { width: 7px; height: 7px; border: 1px solid #795f45; border-radius: 1px; background: #c6a47b; }
-.roadblock-alert { position: absolute; z-index: 3; top: 104px; right: 12px; max-width: min(270px, 48%); padding: 7px 9px; border: 1px solid rgba(255, 210, 123, .55); border-radius: 4px; color: #ffe3a3; background: rgba(36, 39, 34, .94); box-shadow: 0 4px 14px rgba(20, 32, 25, .24); font: 7px var(--mono); letter-spacing: .04em; text-align: center; }
-.delivery-toast { position: absolute; z-index: 3; top: 70px; left: 50%; padding: 9px 15px; border: 1px solid rgba(255, 255, 255, .26); border-radius: 4px; color: #1c3328; background: var(--mint); box-shadow: 0 5px 20px rgba(21, 43, 32, .2); font: 600 11px var(--body); transform: translateX(-50%); animation: toast-in .25s ease-out both; }
+
+.delivery-toast { position: absolute; z-index: 3; top: 70px; left: 50%; max-width: calc(100% - 24px); padding: 9px 15px; border: 1px solid rgba(255, 255, 255, .26); border-radius: 4px; color: #1c3328; background: var(--mint); box-shadow: 0 5px 20px rgba(21, 43, 32, .2); font: 600 11px/1.35 var(--body); text-align: center; transform: translateX(-50%); animation: toast-in .25s ease-out both; }
 .hidden { display: none; }
 
 .footer { height: 44px; padding: 9px 2px 0; font-size: 8px; }
@@ -211,7 +211,6 @@ button { font: inherit; }
   .map-legend { right: 7px; bottom: 7px; gap: 6px; padding: 6px; font-size: 5px; }
   .map-legend span { gap: 3px; }
   .legend-dot, .legend-square { width: 6px; height: 6px; }
-  .roadblock-alert { top: 86px; right: 6px; max-width: 48%; padding: 5px 6px; font-size: 5px; }
   .footer { height: 34px; font-size: 7px; }
   .keycap { min-width: 14px; padding: 3px; }
   .footer-copy { max-width: 90px; }
