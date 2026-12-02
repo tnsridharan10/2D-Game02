@@ -6,6 +6,8 @@
   const statusElement = document.getElementById('status');
   const routeHintElement = document.getElementById('route-hint');
   const deliveriesElement = document.getElementById('deliveries');
+  const collectedCountElement = document.getElementById('collected-count');
+  const remainingCountElement = document.getElementById('remaining-count');
   const cargoPanel = document.getElementById('cargo-panel');
   const cargoIcon = document.getElementById('cargo-icon');
   const cargoSupplyElement = document.getElementById('cargo-supply');
@@ -76,6 +78,9 @@
     cargoIcon.textContent = carriedSupply ? carriedSupply.code : '—';
     cargoSupplyElement.textContent = carriedSupply ? carriedSupply.displayName.toUpperCase() : 'EMPTY';
     cargoPanel.classList.toggle('is-carrying', Boolean(carriedSupply));
+    collectedCountElement.textContent = `${String(collectedSupplyIds.size).padStart(2, '0')}/${String(supplies.length).padStart(2, '0')}`;
+    deliveriesElement.textContent = `${String(deliveries).padStart(2, '0')}/${String(supplies.length).padStart(2, '0')}`;
+    remainingCountElement.textContent = String(supplies.length - deliveries).padStart(2, '0');
 
     const nextSupply = getNextSupply();
     for (const chip of stockChips) {
@@ -86,6 +91,23 @@
       chip.classList.toggle('is-next', !isCollected && nextSupply.id === supply.id);
       chip.setAttribute('aria-label', `${supply.name}: ${isCollected ? 'collected' : 'available'}`);
     }
+  }
+
+  function updateMissionObjective() {
+    if (!active) {
+      statusElement.textContent = 'Start delivery route';
+      return;
+    }
+
+    if (carriedSupply) {
+      statusElement.textContent = `Deliver ${carriedSupply.displayName}`;
+      return;
+    }
+
+    const nextSupply = getNextSupply();
+    statusElement.textContent = nextSupply
+      ? `Collect ${nextSupply.displayName}`
+      : 'All supplies delivered';
   }
 
   function updateRouteHint() {
@@ -630,9 +652,8 @@
       const deliveredSupply = carriedSupply;
       carriedSupply = null;
       deliveries++;
-      deliveriesElement.textContent = String(deliveries).padStart(2, '0');
-      statusElement.textContent = `Delivered: ${deliveredSupply.displayName}`;
       updateSupplyHud();
+      updateMissionObjective();
       updateRouteHint();
       toast.textContent = `${deliveredSupply.name} delivered!`;
       toast.classList.remove('hidden');
@@ -649,8 +670,8 @@
     }
     collectedSupplyIds.add(supply.id);
     carriedSupply = supply;
-    statusElement.textContent = `Picked up: ${supply.displayName}`;
     updateSupplyHud();
+    updateMissionObjective();
     updateRouteHint();
     toast.textContent = `${supply.name} picked up!`;
     toast.classList.remove('hidden');
@@ -700,7 +721,7 @@
     startButton.querySelector('span').textContent = 'Route in progress';
     startButton.querySelector('span:last-child').textContent = '✓';
     startButton.setAttribute('aria-label', 'Delivery route in progress');
-    statusElement.textContent = 'Head to Supply Depot';
+    updateMissionObjective();
     startButton.disabled = true;
     updateRouteHint();
     playTone(520, .1);

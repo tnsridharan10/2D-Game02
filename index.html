@@ -21,15 +21,62 @@
 
       <div class="game-hud" aria-live="polite">
         <div class="hud-task">
-          <span class="hud-label">DISPATCH ORDER <span class="order-id">MR-024</span></span>
-          <span class="hud-value" id="status">Ready for dispatch</span>
+          <div class="hud-kicker">
+            <span class="hud-label">MISSION OBJECTIVE</span>
+            <span class="hud-level">LEVEL <strong>01</strong></span>
+            <span class="order-id">MR-024</span>
+          </div>
+          <strong class="hud-value" id="status">Start delivery route</strong>
+          <span class="hud-prompt" id="route-hint">SUPPLY DEPOT · PRESS E</span>
         </div>
-        <div class="hud-cargo" id="cargo-panel">
-          <span class="cargo-icon" id="cargo-icon" aria-hidden="true">—</span>
-          <span class="cargo-copy"><span class="hud-label">CARRYING</span><strong id="cargo-supply">EMPTY</strong></span>
+        <div class="hud-metrics">
+          <div class="hud-metric health-metric" aria-label="Player health: 100 percent">
+            <span class="metric-icon health-icon" aria-hidden="true">+</span>
+            <span class="metric-copy">
+              <span class="hud-label">HEALTH</span>
+              <strong>100%</strong>
+              <span class="health-meter" role="progressbar" aria-label="Player health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span></span></span>
+            </span>
+          </div>
+          <div class="hud-metric cargo-metric" id="cargo-panel">
+            <span class="cargo-icon" id="cargo-icon" aria-hidden="true">—</span>
+            <span class="metric-copy">
+              <span class="hud-label">CARRYING</span>
+              <strong id="cargo-supply">EMPTY</strong>
+            </span>
+          </div>
+          <div class="hud-metric">
+            <span class="metric-icon collected-icon" aria-hidden="true">+</span>
+            <span class="metric-copy">
+              <span class="hud-label">COLLECTED</span>
+              <strong id="collected-count">00/04</strong>
+            </span>
+          </div>
+          <div class="hud-metric">
+            <span class="metric-icon delivered-icon" aria-hidden="true">✓</span>
+            <span class="metric-copy">
+              <span class="hud-label">DELIVERED</span>
+              <strong id="deliveries">00/04</strong>
+            </span>
+          </div>
+          <div class="hud-metric">
+            <span class="metric-icon remaining-icon" aria-hidden="true">···</span>
+            <span class="metric-copy">
+              <span class="hud-label">REMAINING</span>
+              <strong id="remaining-count">04</strong>
+            </span>
+          </div>
+          <div class="hud-metric timer-metric" aria-label="Mission timer: no time limit">
+            <svg class="timer-icon" aria-hidden="true" viewBox="0 0 16 16">
+              <circle cx="8" cy="8.5" r="5.5"></circle>
+              <path d="M8 5.5v3.2l2 1.2M6 1.5h4"></path>
+            </svg>
+            <span class="metric-copy">
+              <span class="hud-label">TIMER</span>
+              <strong>NO LIMIT</strong>
+            </span>
+          </div>
         </div>
-        <div class="hud-center"><span class="status-pulse"></span><span id="route-hint">SUPPLY DEPOT · PRESS E</span></div>
-        <div class="hud-deliveries"><span class="hud-label">DELIVERIES</span><strong id="deliveries">00</strong></div>
       </div>
 
       <div class="map-location pickup-label"><span class="location-icon pickup-icon">+</span><span><b>SUPPLY DEPOT</b><small>PICKUP POINT</small></span></div>
