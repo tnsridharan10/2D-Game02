@@ -35,10 +35,13 @@
   const obstacles = [
     { x: .145, y: .474, w: .053, h: .066, type: 'van', color: '#d3e2d4' },
     { x: .815, y: .535, w: .052, h: .066, type: 'car', color: '#d8b57d' },
-    { x: .399, y: .432, w: .018, h: .022, type: 'bollard' },
+    { x: .399, y: .405, w: .018, h: .022, type: 'bollard' },
     { x: .584, y: .566, w: .018, h: .022, type: 'bollard' },
     { x: .37, y: .746, w: .06, h: .04, type: 'planter' },
     { x: .60, y: .20, w: .06, h: .04, type: 'planter' }
+  ];
+  const blockedRoads = [
+    { x: .365, y: .59, w: .018, h: .065 }
   ];
   const trees = [
     [.375, .17], [.625, .17], [.37, .255], [.625, .27],
@@ -60,6 +63,10 @@
 
   const X = (value) => value * width;
   const Y = (value) => value * height;
+
+  function getSpriteScale() {
+    return Math.min(1.25, width / 800);
+  }
 
   function getNextSupply() {
     return supplies.find((supply) => !collectedSupplyIds.has(supply.id)) || null;
@@ -363,6 +370,30 @@
     }
   }
 
+  function drawBlockedRoads() {
+    for (const closure of blockedRoads) {
+      const x = X(closure.x);
+      const y = Y(closure.y);
+      const w = X(closure.w);
+      const h = Y(closure.h);
+      roundedRect(x - 3, y - 3, w + 6, h + 6, 3, '#544c3e');
+      roundedRect(x, y, w, h, 2, '#c47c4c', '#765a40');
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.clip();
+      ctx.strokeStyle = '#f3e4bd';
+      ctx.lineWidth = Math.max(2, width * .004);
+      for (let offset = -h; offset < w + h; offset += Math.max(8, width * .018)) {
+        ctx.beginPath();
+        ctx.moveTo(x + offset, y + h);
+        ctx.lineTo(x + offset + h, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
   function drawRoute() {
     if (!carriedSupply && !getNextSupply()) return;
     const points = carriedSupply
@@ -429,7 +460,7 @@
   function drawCourier(time) {
     const x = X(player.x);
     const y = Y(player.y);
-    const s = Math.max(0.7, Math.min(1.25, width / 800));
+    const s = getSpriteScale();
     const stride = player.moving ? Math.sin(time * .019) * 3 : 0;
     ctx.save();
     ctx.translate(x, y);
@@ -510,6 +541,7 @@
     drawGround();
     drawRoads();
     drawBoundary();
+    drawBlockedRoads();
     drawRoute();
     for (const tree of trees) drawTree(tree[0], tree[1], .016);
     for (const building of buildings) drawBuilding(building);
@@ -520,17 +552,40 @@
     drawCourier(time);
   }
 
+  function overlapsRect(x, y, radiusX, radiusY, rect) {
+    return x + radiusX > rect.x && x - radiusX < rect.x + rect.w &&
+      y + radiusY > rect.y && y - radiusY < rect.y + rect.h;
+  }
+
+  function circleOverlapsPlayer(x, y, radius, playerX, playerY, radiusX, radiusY) {
+    const dx = Math.max(Math.abs((playerX - x) * width) - radiusX * width, 0);
+    const dy = Math.max(Math.abs((playerY - y) * height) - radiusY * height, 0);
+    return dx * dx + dy * dy < radius * radius;
+  }
+
   function collidesAt(x, y) {
-    const spriteScale = Math.max(0.7, Math.min(1.25, width / 800));
+    const spriteScale = getSpriteScale();
     const radiusX = 18 * spriteScale / width;
     const radiusY = 18 * spriteScale / height;
+    if (x - radiusX < .015 || x + radiusX > .985 ||
+        y - radiusY < .075 || y + radiusY > .965) return true;
+
     for (const building of buildings) {
-      if (x + radiusX > building.x && x - radiusX < building.x + building.w &&
-          y + radiusY > building.y && y - radiusY < building.y + building.h) return true;
+      if (overlapsRect(x, y, radiusX, radiusY, building)) return true;
     }
     for (const obstacle of obstacles) {
-      if (x + radiusX > obstacle.x && x - radiusX < obstacle.x + obstacle.w &&
-          y + radiusY > obstacle.y && y - radiusY < obstacle.y + obstacle.h) return true;
+      if (overlapsRect(x, y, radiusX, radiusY, obstacle)) return true;
+    }
+    for (const closure of blockedRoads) {
+      if (overlapsRect(x, y, radiusX, radiusY, closure)) return true;
+    }
+    for (const [treeX, treeY] of trees) {
+      if (circleOverlapsPlayer(treeX, treeY, Math.max(4, width * .016), x, y, radiusX, radiusY)) return true;
+    }
+
+    if (!carriedSupply && getNextSupply() &&
+        circleOverlapsPlayer(pickup.x, pickup.y, Math.max(4, width * .01), x, y, radiusX, radiusY)) {
+      return true;
     }
     return false;
   }
@@ -558,11 +613,8 @@
       dx /= length;
       dy /= length;
       player.angle = Math.atan2(dy, dx) + Math.PI / 2;
-      const spriteScale = Math.max(0.7, Math.min(1.25, width / 800));
-      const marginX = (21 * spriteScale + 2) / width;
-      const marginY = (21 * spriteScale + 2) / height;
-      const nextX = Math.max(.015 + marginX, Math.min(.985 - marginX, player.x + dx * player.speed * delta / width));
-      const nextY = Math.max(.075 + marginY, Math.min(.965 - marginY, player.y + dy * player.speed * delta / height));
+      const nextX = player.x + dx * player.speed * delta / width;
+      const nextY = player.y + dy * player.speed * delta / height;
       if (!collidesAt(nextX, player.y)) player.x = nextX;
       if (!collidesAt(player.x, nextY)) player.y = nextY;
       player.moving = player.x !== startX || player.y !== startY;
