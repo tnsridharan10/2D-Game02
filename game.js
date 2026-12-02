@@ -3,44 +3,51 @@
 
   const canvas = document.getElementById('game-canvas');
   const ctx = canvas.getContext('2d');
-  const overlay = document.getElementById('overlay');
-  const gameOverPanel = document.getElementById('game-over');
-  const scoreElement = document.getElementById('score');
-  const bestElement = document.getElementById('best');
   const statusElement = document.getElementById('status');
-  const finalScoreElement = document.getElementById('final-score');
+  const routeHintElement = document.getElementById('route-hint');
+  const deliveriesElement = document.getElementById('deliveries');
+  const dispatchCard = document.querySelector('.dispatch-card');
+  const startButton = document.getElementById('start-button');
+  const toast = document.getElementById('delivery-toast');
   const soundButton = document.querySelector('.sound-toggle');
-
   const keys = new Set();
-  const stars = [];
-  const hazards = [];
-  const backgroundStars = [];
-  const player = { x: 0, y: 0, radius: 11, speed: 330 };
+  const player = { x: .5, y: .75, angle: -Math.PI / 2, speed: 184 };
+  const pickup = { x: .355, y: .37 };
+  const dropoff = { x: .705, y: .655 };
+  const buildings = [
+    { x: .058, y: .105, w: .27, h: .225, name: 'SUPPLY DEPOT', type: 'depot', color: '#e5cda9' },
+    { x: .672, y: .105, w: .27, h: .225, name: 'NORTHSIDE HEALTH', type: 'clinic', color: '#b8d5c7' },
+    { x: .058, y: .70, w: .27, h: .22, name: 'PARKSIDE RESIDENCES', type: 'homes', color: '#d8bba0' },
+    { x: .672, y: .70, w: .27, h: .22, name: 'COMMUNITY CLINIC', type: 'clinic', color: '#b5d3c4' }
+  ];
+  const obstacles = [
+    { x: .145, y: .474, w: .053, h: .066, type: 'van', color: '#d3e2d4' },
+    { x: .815, y: .535, w: .052, h: .066, type: 'car', color: '#d8b57d' },
+    { x: .399, y: .432, w: .018, h: .022, type: 'bollard' },
+    { x: .584, y: .566, w: .018, h: .022, type: 'bollard' },
+    { x: .37, y: .746, w: .06, h: .04, type: 'planter' },
+    { x: .60, y: .20, w: .06, h: .04, type: 'planter' }
+  ];
+  const trees = [
+    [.375, .17], [.625, .17], [.37, .255], [.625, .27],
+    [.375, .84], [.625, .83], [.36, .915], [.635, .915],
+    [.035, .40], [.965, .365], [.035, .64], [.965, .67]
+  ];
+
   let width = 0;
   let height = 0;
   let pixelRatio = 1;
-  let score = 0;
-  let best = readBest();
-  let state = 'title';
+  let active = false;
+  let carryingKit = false;
+  let deliveries = 0;
   let lastTime = 0;
-  let spawnTimer = 0;
-  let elapsed = 0;
+  let animationTime = 0;
+  let toastTimer = 0;
   let audioContext = null;
   let soundEnabled = false;
 
-  bestElement.textContent = formatScore(best);
-
-  function readBest() {
-    try {
-      return Number(localStorage.getItem('starfall-best')) || 0;
-    } catch (error) {
-      return 0;
-    }
-  }
-
-  function formatScore(value) {
-    return String(value).padStart(4, '0');
-  }
+  const X = (value) => value * width;
+  const Y = (value) => value * height;
 
   function resize() {
     const rect = canvas.getBoundingClientRect();
@@ -50,64 +57,459 @@
     canvas.width = Math.round(width * pixelRatio);
     canvas.height = Math.round(height * pixelRatio);
     ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-    player.y = height - 58;
-    if (!player.x) player.x = width / 2;
-    player.x = Math.max(player.radius, Math.min(width - player.radius, player.x));
-    backgroundStars.length = 0;
-    for (let i = 0; i < Math.max(50, Math.round(width * height / 4200)); i++) {
-      backgroundStars.push({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        radius: Math.random() * 1.2 + .25,
-        alpha: Math.random() * .42 + .12,
-        phase: Math.random() * Math.PI * 2
-      });
+    render(performance.now());
+  }
+
+  function roundedRect(x, y, w, h, radius, fill, stroke) {
+    const r = Math.min(radius, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+    if (fill) {
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.stroke();
     }
   }
 
-  function startGame() {
-    score = 0;
-    elapsed = 0;
-    spawnTimer = 0;
-    stars.length = 0;
-    hazards.length = 0;
-    player.x = width / 2;
-    state = 'playing';
-    overlay.classList.add('hidden');
-    gameOverPanel.classList.add('hidden');
-    scoreElement.textContent = formatScore(score);
-    statusElement.textContent = 'GATHER THE LIGHT';
-    lastTime = performance.now();
-    playTone(480, .08);
-  }
+  function drawGround() {
+    const ground = ctx.createLinearGradient(0, 0, width, height);
+    ground.addColorStop(0, '#9bb98a');
+    ground.addColorStop(.52, '#8eae81');
+    ground.addColorStop(1, '#82a77a');
+    ctx.fillStyle = ground;
+    ctx.fillRect(0, 0, width, height);
 
-  function endGame() {
-    state = 'over';
-    statusElement.textContent = 'THE NIGHT WINS';
-    finalScoreElement.textContent = score;
-    gameOverPanel.classList.remove('hidden');
-    if (score > best) {
-      best = score;
-      bestElement.textContent = formatScore(best);
-      try {
-        localStorage.setItem('starfall-best', String(best));
-      } catch (error) {
-        // The game remains playable when storage is unavailable.
+    for (let row = 0; row < 17; row++) {
+      for (let column = 0; column < 26; column++) {
+        const x = (column + (row % 2) * .5) * width / 25;
+        const y = row * height / 16;
+        const wobble = Math.sin(column * 23 + row * 7) * 2;
+        ctx.fillStyle = (column + row) % 3 === 0 ? 'rgba(230, 239, 191, .11)' : 'rgba(50, 93, 65, .07)';
+        ctx.beginPath();
+        ctx.ellipse(x + wobble, y, 1.5, 1, 0, 0, Math.PI * 2);
+        ctx.fill();
       }
     }
-    playTone(150, .24);
+
+    ctx.fillStyle = 'rgba(221, 229, 184, .14)';
+    ctx.fillRect(0, Y(.346), width, Y(.014));
+    ctx.fillRect(0, Y(.643), width, Y(.014));
   }
 
-  function spawnObject() {
-    const item = {
-      x: 25 + Math.random() * Math.max(1, width - 50),
-      y: -15,
-      radius: 6 + Math.random() * 2,
-      speed: 110 + Math.random() * 45 + Math.min(elapsed * 2.1, 170),
-      phase: Math.random() * Math.PI * 2
-    };
-    if (Math.random() < .72) stars.push(item);
-    else hazards.push({ ...item, radius: 8 + Math.random() * 3, speed: item.speed * .88 });
+  function drawRoads() {
+    const sidewalk = '#c9c8ac';
+    const road = '#606d68';
+    const roadHighlight = 'rgba(241, 238, 210, .16)';
+
+    ctx.fillStyle = 'rgba(38, 53, 47, .12)';
+    ctx.fillRect(0, Y(.375), width, Y(.255));
+    ctx.fillRect(X(.405), 0, X(.19), height);
+    ctx.fillRect(X(.27), Y(.318), X(.20), Y(.094));
+    ctx.fillRect(X(.53), Y(.318), X(.20), Y(.094));
+    ctx.fillRect(X(.27), Y(.588), X(.20), Y(.12));
+    ctx.fillRect(X(.53), Y(.588), X(.22), Y(.12));
+
+    ctx.fillStyle = sidewalk;
+    ctx.fillRect(0, Y(.38), width, Y(.24));
+    ctx.fillRect(X(.41), 0, X(.18), height);
+    ctx.fillRect(X(.275), Y(.32), X(.195), Y(.09));
+    ctx.fillRect(X(.53), Y(.32), X(.195), Y(.09));
+    ctx.fillRect(X(.275), Y(.59), X(.195), Y(.115));
+    ctx.fillRect(X(.53), Y(.59), X(.215), Y(.115));
+
+    ctx.fillStyle = road;
+    ctx.fillRect(0, Y(.395), width, Y(.21));
+    ctx.fillRect(X(.425), 0, X(.15), height);
+    ctx.fillRect(X(.29), Y(.335), X(.15), Y(.075));
+    ctx.fillRect(X(.56), Y(.335), X(.15), Y(.075));
+    ctx.fillRect(X(.29), Y(.59), X(.15), Y(.075));
+    ctx.fillRect(X(.56), Y(.59), X(.17), Y(.075));
+
+    ctx.fillStyle = roadHighlight;
+    ctx.fillRect(0, Y(.399), width, 2);
+    ctx.fillRect(X(.429), 0, 2, height);
+    ctx.fillStyle = 'rgba(245, 239, 199, .68)';
+    ctx.fillRect(0, Y(.392), width, 2);
+    ctx.fillRect(0, Y(.606), width, 2);
+    ctx.fillRect(X(.419), 0, 2, height);
+    ctx.fillRect(X(.579), 0, 2, height);
+
+    ctx.save();
+    ctx.setLineDash([12, 12]);
+    ctx.lineWidth = Math.max(1, width * .0014);
+    ctx.strokeStyle = 'rgba(240, 233, 190, .7)';
+    ctx.beginPath();
+    ctx.moveTo(0, Y(.5));
+    ctx.lineTo(width, Y(.5));
+    ctx.moveTo(X(.5), 0);
+    ctx.lineTo(X(.5), height);
+    ctx.stroke();
+    ctx.restore();
+
+    for (const [x, y] of [[.435, .41], [.565, .41], [.435, .59], [.565, .59]]) {
+      roundedRect(X(x), Y(y), X(.014), Y(.012), 2, '#d4cda9');
+      roundedRect(X(x + .018), Y(y), X(.014), Y(.012), 2, '#d4cda9');
+      roundedRect(X(x + .036), Y(y), X(.014), Y(.012), 2, '#d4cda9');
+    }
+  }
+
+  function drawBuilding(building) {
+    const x = X(building.x);
+    const y = Y(building.y);
+    const w = X(building.w);
+    const h = Y(building.h);
+    const wall = building.color;
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(39, 57, 43, .23)';
+    ctx.shadowBlur = 9;
+    ctx.shadowOffsetY = 5;
+    roundedRect(x, y, w, h, 5, '#667661');
+    ctx.restore();
+    roundedRect(x - 2, y - 2, w + 4, h + 4, 5, '#ddd8ba', '#6f7a68');
+    roundedRect(x + 4, y + 4, w - 8, h - 8, 3, wall, '#a49f82');
+
+    const roofX = x + w * .1;
+    const roofY = y + h * .14;
+    const roofW = w * .8;
+    const roofH = h * .57;
+    roundedRect(roofX, roofY, roofW, roofH, 3, building.type === 'depot' ? '#d4bb91' : '#a9c8b7');
+    ctx.fillStyle = 'rgba(255,255,255,.19)';
+    ctx.fillRect(roofX + 4, roofY + 3, roofW - 8, 2);
+
+    ctx.fillStyle = 'rgba(69, 92, 80, .2)';
+    const windowCount = building.type === 'homes' ? 4 : 3;
+    for (let i = 0; i < windowCount; i++) {
+      const wx = roofX + 7 + i * (roofW - 18) / Math.max(1, windowCount - 1);
+      roundedRect(wx, roofY + roofH * .25, Math.max(5, w * .043), Math.max(5, h * .12), 1.5, '#718f84');
+      ctx.fillStyle = 'rgba(241, 248, 217, .55)';
+      ctx.fillRect(wx + 1, roofY + roofH * .25 + 1, Math.max(3, w * .043 - 3), 1.5);
+      ctx.fillStyle = 'rgba(69, 92, 80, .2)';
+    }
+
+    if (building.type === 'depot' || building.type === 'clinic') {
+      const markX = roofX + roofW * .5;
+      const markY = roofY + roofH * .64;
+      roundedRect(markX - 7, markY - 7, 14, 14, 3, building.type === 'depot' ? '#426b5a' : '#f0f3db');
+      ctx.fillStyle = building.type === 'depot' ? '#eaf2d7' : '#3f7b65';
+      ctx.fillRect(markX - 1.5, markY - 5, 3, 10);
+      ctx.fillRect(markX - 5, markY - 1.5, 10, 3);
+    } else {
+      roundedRect(roofX + roofW * .35, roofY + roofH * .54, roofW * .3, roofH * .19, 2, '#9c725e');
+    }
+
+    const doorX = x + w * .5;
+    const doorY = y + h - 10;
+    roundedRect(doorX - 4, doorY, 8, 10, 2, '#806e59');
+    ctx.fillStyle = '#d9d4b8';
+    ctx.beginPath();
+    ctx.arc(doorX + 2, doorY + 5, 1, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#455d50';
+    ctx.font = `500 ${Math.max(6, width * .008)}px "DM Mono", monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(building.name, x + w / 2, y + h - 3);
+    ctx.restore();
+  }
+
+  function drawTree(u, v, size) {
+    const x = X(u);
+    const y = Y(v);
+    const radius = Math.max(4, width * size);
+    ctx.fillStyle = 'rgba(37, 57, 42, .2)';
+    ctx.beginPath();
+    ctx.ellipse(x + 3, y + radius * .8, radius * 1.04, radius * .48, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#76684d';
+    ctx.fillRect(x - 2, y - 1, 4, radius * .9);
+    const canopy = ctx.createRadialGradient(x - radius * .25, y - radius * .25, 1, x, y, radius);
+    canopy.addColorStop(0, '#a5c78b');
+    canopy.addColorStop(1, '#527d5b');
+    ctx.fillStyle = canopy;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(224, 238, 185, .3)';
+    ctx.beginPath();
+    ctx.arc(x - radius * .24, y - radius * .28, radius * .28, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawPlanter(obstacle) {
+    const x = X(obstacle.x);
+    const y = Y(obstacle.y);
+    const w = X(obstacle.w);
+    const h = Y(obstacle.h);
+    roundedRect(x + 2, y + 3, w, h, 4, 'rgba(45, 59, 45, .2)');
+    roundedRect(x, y, w, h, 4, '#a68d69', '#776e52');
+    roundedRect(x + 3, y + 3, w - 6, h - 6, 3, '#668260');
+    for (let i = 0; i < 4; i++) {
+      drawTinyShrub(x + 7 + i * (w - 14) / 3, y + h * .5, Math.max(3, h * .35));
+    }
+  }
+
+  function drawTinyShrub(x, y, radius) {
+    ctx.fillStyle = '#527753';
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(212, 232, 176, .55)';
+    ctx.beginPath();
+    ctx.arc(x - radius * .2, y - radius * .25, radius * .32, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawCar(obstacle) {
+    const x = X(obstacle.x);
+    const y = Y(obstacle.y);
+    const w = X(obstacle.w);
+    const h = Y(obstacle.h);
+    ctx.save();
+    ctx.shadowColor = 'rgba(26, 39, 37, .3)';
+    ctx.shadowBlur = 4;
+    ctx.shadowOffsetY = 3;
+    roundedRect(x, y, w, h, 5, obstacle.color, '#69796e');
+    ctx.restore();
+    roundedRect(x + w * .2, y + h * .17, w * .6, h * .65, 4, '#738a82', '#53675f');
+    ctx.fillStyle = 'rgba(225, 238, 218, .65)';
+    ctx.fillRect(x + w * .27, y + h * .23, w * .46, h * .04);
+    roundedRect(x - 2, y + h * .18, 3, h * .18, 1, '#333f3c');
+    roundedRect(x + w - 1, y + h * .18, 3, h * .18, 1, '#333f3c');
+    roundedRect(x - 2, y + h * .66, 3, h * .18, 1, '#333f3c');
+    roundedRect(x + w - 1, y + h * .66, 3, h * .18, 1, '#333f3c');
+    ctx.fillStyle = '#f2d38e';
+    ctx.fillRect(x + w * .15, y + 2, w * .17, 2);
+    ctx.fillRect(x + w * .68, y + 2, w * .17, 2);
+  }
+
+  function drawBollard(obstacle) {
+    const x = X(obstacle.x);
+    const y = Y(obstacle.y);
+    const w = X(obstacle.w);
+    const h = Y(obstacle.h);
+    roundedRect(x, y + h * .6, w, h * .4, 2, 'rgba(44, 58, 49, .24)');
+    roundedRect(x + w * .18, y, w * .64, h * .78, 3, '#d59064', '#805a47');
+    ctx.fillStyle = '#f3e5bc';
+    ctx.fillRect(x + w * .2, y + h * .22, w * .6, Math.max(1, h * .12));
+  }
+
+  function drawObstacle(obstacle) {
+    if (obstacle.type === 'planter') drawPlanter(obstacle);
+    else if (obstacle.type === 'bollard') drawBollard(obstacle);
+    else drawCar(obstacle);
+  }
+
+  function drawBoundary() {
+    ctx.strokeStyle = 'rgba(242, 240, 211, .7)';
+    ctx.lineWidth = Math.max(1, width * .002);
+    ctx.setLineDash([4, 5]);
+    ctx.strokeRect(X(.015), Y(.075), X(.97), Y(.89));
+    ctx.setLineDash([]);
+
+    for (let i = 0; i < 31; i++) {
+      const x = X(.025 + i * .95 / 30);
+      for (const y of [.075, .965]) {
+        roundedRect(x - 1, Y(y) - 2, 3, 5, 1, '#e1d8b6');
+      }
+    }
+  }
+
+  function drawRoute() {
+    const points = carryingKit
+      ? [[.355, .37], [.355, .5], [.5, .5], [.5, .655], [.705, .655]]
+      : [[player.x, player.y], [.5, .5], [.355, .5], [.355, .37]];
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(X(points[0][0]), Y(points[0][1]));
+    for (let i = 1; i < points.length; i++) ctx.lineTo(X(points[i][0]), Y(points[i][1]));
+    ctx.setLineDash([5, 6]);
+    ctx.lineDashOffset = -animationTime * .018;
+    ctx.lineWidth = Math.max(2, width * .0022);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = carryingKit ? 'rgba(255, 213, 127, .75)' : 'rgba(174, 241, 198, .78)';
+    ctx.shadowColor = carryingKit ? 'rgba(255, 213, 127, .3)' : 'rgba(174, 241, 198, .3)';
+    ctx.shadowBlur = 5;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawMarker(target, type, time) {
+    const x = X(target.x);
+    const y = Y(target.y);
+    const isPickup = type === 'pickup';
+    const isActive = isPickup ? !carryingKit : carryingKit;
+    if (!isActive) return;
+    const color = isPickup ? '#a9edc3' : '#ffd27b';
+    const pulse = 1 + (Math.sin(time * .005) + 1) * .08;
+
+    ctx.save();
+    ctx.strokeStyle = isPickup ? 'rgba(169, 237, 195, .42)' : 'rgba(255, 210, 123, .44)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x, y, 15 * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 13;
+    ctx.beginPath();
+    ctx.arc(x, y, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#263d31';
+    ctx.fillRect(x - 1.4, y - 5, 2.8, 10);
+    ctx.fillRect(x - 5, y - 1.4, 10, 2.8);
+    if (isPickup && !carryingKit) {
+      roundedRect(x + 9, y - 9, 10, 10, 2, '#f4f3dc', '#51694f');
+      ctx.fillStyle = '#3e8064';
+      ctx.fillRect(x + 13, y - 7, 2, 6);
+      ctx.fillRect(x + 11, y - 5, 6, 2);
+    }
+    ctx.restore();
+  }
+
+  function drawAmbulance(time) {
+    const x = X(player.x);
+    const y = Y(player.y);
+    const s = Math.max(0.7, Math.min(1.25, width / 800));
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(player.angle);
+    ctx.scale(s, s);
+    ctx.fillStyle = 'rgba(29, 48, 39, .28)';
+    ctx.beginPath();
+    ctx.ellipse(2, 5, 17, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    roundedRect(-15, -20, 30, 40, 6, '#2e3936');
+    roundedRect(-13, -19, 26, 38, 5, '#f1f2df', '#74857a');
+    roundedRect(-10, -13, 20, 10, 3, '#82988d');
+    ctx.fillStyle = 'rgba(233, 246, 224, .73)';
+    ctx.fillRect(-8, -11, 7, 2);
+    roundedRect(-9, 2, 18, 12, 3, '#e0ead8');
+    roundedRect(-3, -1, 6, 12, 2, '#3f8d6a');
+    roundedRect(-6, 2, 12, 6, 2, '#3f8d6a');
+    ctx.fillStyle = '#e5a56a';
+    ctx.fillRect(-10, -18, 5, 2);
+    ctx.fillRect(5, -18, 5, 2);
+    const flash = Math.sin(time * .014) > 0;
+    roundedRect(-8, -21, 7, 3, 1, flash ? '#fa7772' : '#e5a56a');
+    roundedRect(1, -21, 7, 3, 1, flash ? '#a9edc3' : '#e5a56a');
+    if (carryingKit) {
+      ctx.strokeStyle = 'rgba(255, 211, 128, .95)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 22, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawSmallDetails() {
+    ctx.fillStyle = 'rgba(245, 240, 211, .53)';
+    ctx.font = `500 ${Math.max(7, width * .008)}px "DM Mono", monospace`;
+    ctx.textAlign = 'center';
+    ctx.fillText('NORTH AVE', X(.79), Y(.385));
+    ctx.save();
+    ctx.translate(X(.595), Y(.22));
+    ctx.rotate(Math.PI / 2);
+    ctx.fillText('PARK ST', 0, 0);
+    ctx.restore();
+
+    for (const [u, v] of [[.22, .39], [.77, .39], [.22, .61], [.79, .61]]) {
+      ctx.fillStyle = '#f4ead1';
+      ctx.beginPath();
+      ctx.arc(X(u), Y(v), Math.max(2, width * .0032), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#54755a';
+      ctx.beginPath();
+      ctx.arc(X(u), Y(v), Math.max(1, width * .0017), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function render(time) {
+    if (!width || !height) return;
+    drawGround();
+    drawRoads();
+    drawBoundary();
+    drawRoute();
+    for (const tree of trees) drawTree(tree[0], tree[1], .016);
+    for (const building of buildings) drawBuilding(building);
+    for (const obstacle of obstacles) drawObstacle(obstacle);
+    drawSmallDetails();
+    drawMarker(pickup, 'pickup', time);
+    drawMarker(dropoff, 'dropoff', time);
+    drawAmbulance(time);
+  }
+
+  function collidesAt(x, y) {
+    const radiusX = .014;
+    const radiusY = .024;
+    for (const building of buildings) {
+      if (x + radiusX > building.x && x - radiusX < building.x + building.w &&
+          y + radiusY > building.y && y - radiusY < building.y + building.h) return true;
+    }
+    for (const obstacle of obstacles) {
+      if (x + radiusX > obstacle.x && x - radiusX < obstacle.x + obstacle.w &&
+          y + radiusY > obstacle.y && y - radiusY < obstacle.y + obstacle.h) return true;
+    }
+    return false;
+  }
+
+  function nearTarget(target) {
+    return Math.hypot((player.x - target.x) * width, (player.y - target.y) * height) < Math.max(24, width * .033);
+  }
+
+  function update(delta) {
+    if (!active) return;
+    const left = keys.has('ArrowLeft') || keys.has('a') || keys.has('A');
+    const right = keys.has('ArrowRight') || keys.has('d') || keys.has('D');
+    const up = keys.has('ArrowUp') || keys.has('w') || keys.has('W');
+    const down = keys.has('ArrowDown') || keys.has('s') || keys.has('S');
+    let dx = Number(right) - Number(left);
+    let dy = Number(down) - Number(up);
+    if (dx || dy) {
+      const length = Math.hypot(dx, dy);
+      dx /= length;
+      dy /= length;
+      player.angle = Math.atan2(dy, dx) + Math.PI / 2;
+      const nextX = Math.max(.025, Math.min(.975, player.x + dx * player.speed * delta / width));
+      const nextY = Math.max(.07, Math.min(.965, player.y + dy * player.speed * delta / height));
+      if (!collidesAt(nextX, player.y)) player.x = nextX;
+      if (!collidesAt(player.x, nextY)) player.y = nextY;
+    }
+
+    if (!carryingKit && nearTarget(pickup)) {
+      carryingKit = true;
+      statusElement.textContent = 'Medical kit on board';
+      routeHintElement.textContent = 'DELIVER TO COMMUNITY CLINIC';
+      toast.textContent = 'Medical kit picked up!';
+      toast.classList.remove('hidden');
+      toastTimer = 1.8;
+      playTone(680, .12);
+    } else if (carryingKit && nearTarget(dropoff)) {
+      carryingKit = false;
+      deliveries++;
+      deliveriesElement.textContent = String(deliveries).padStart(2, '0');
+      statusElement.textContent = 'Delivery complete — return to depot';
+      routeHintElement.textContent = 'PICK UP THE NEXT MEDICAL KIT';
+      toast.textContent = 'Medical kit delivered!';
+      toast.classList.remove('hidden');
+      toastTimer = 2.2;
+      playTone(820, .16);
+    }
   }
 
   function playTone(frequency, duration) {
@@ -132,161 +534,30 @@
     }
   }
 
-  function drawBackground(time) {
-    const gradient = ctx.createLinearGradient(0, 0, 0, height);
-    gradient.addColorStop(0, '#0b1528');
-    gradient.addColorStop(1, '#101c30');
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, width, height);
-    const glow = ctx.createRadialGradient(width * .5, height * .52, 4, width * .5, height * .52, width * .55);
-    glow.addColorStop(0, 'rgba(55, 80, 119, .16)');
-    glow.addColorStop(1, 'rgba(11, 21, 40, 0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, width, height);
-
-    for (const star of backgroundStars) {
-      const alpha = star.alpha * (.68 + Math.sin(time * .001 + star.phase) * .32);
-      ctx.fillStyle = `rgba(204, 220, 247, ${alpha})`;
-      ctx.beginPath();
-      ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.strokeStyle = 'rgba(157, 182, 219, .045)';
-    ctx.lineWidth = 1;
-    for (let y = height - 32; y < height; y += 12) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(width, y);
-      ctx.stroke();
-    }
-  }
-
-  function drawPlayer(time) {
-    const pulse = 1 + Math.sin(time * .006) * .08;
-    const halo = ctx.createRadialGradient(player.x, player.y, 1, player.x, player.y, 28);
-    halo.addColorStop(0, 'rgba(211, 248, 121, .24)');
-    halo.addColorStop(1, 'rgba(211, 248, 121, 0)');
-    ctx.fillStyle = halo;
-    ctx.beginPath();
-    ctx.arc(player.x, player.y, 28, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.save();
-    ctx.translate(player.x, player.y);
-    ctx.rotate(Math.sin(time * .004) * .12);
-    ctx.scale(pulse, pulse);
-    ctx.fillStyle = '#d3f879';
-    ctx.shadowColor = 'rgba(211, 248, 121, .55)';
-    ctx.shadowBlur = 15;
-    ctx.beginPath();
-    ctx.moveTo(0, -12);
-    ctx.lineTo(9, 0);
-    ctx.lineTo(0, 10);
-    ctx.lineTo(-9, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = '#f6ffd8';
-    ctx.beginPath();
-    ctx.arc(0, 0, 2.3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  function drawCollectible(item, time) {
-    const bob = Math.sin(time * .004 + item.phase) * 2;
-    ctx.save();
-    ctx.translate(item.x, item.y + bob);
-    ctx.rotate(time * .0012 + item.phase);
-    ctx.shadowColor = 'rgba(211, 248, 121, .75)';
-    ctx.shadowBlur = 13;
-    ctx.fillStyle = '#d3f879';
-    ctx.beginPath();
-    ctx.moveTo(0, -item.radius);
-    ctx.lineTo(item.radius * .72, 0);
-    ctx.lineTo(0, item.radius);
-    ctx.lineTo(-item.radius * .72, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-  }
-
-  function drawHazard(item) {
-    ctx.save();
-    ctx.translate(item.x, item.y);
-    ctx.rotate(elapsed * .8);
-    ctx.shadowColor = 'rgba(255, 116, 121, .35)';
-    ctx.shadowBlur = 12;
-    ctx.strokeStyle = '#ff858b';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (let i = 0; i < 8; i++) {
-      const angle = i * Math.PI / 4;
-      const radius = i % 2 === 0 ? item.radius : item.radius * .5;
-      const x = Math.cos(angle) * radius;
-      const y = Math.sin(angle) * radius;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.closePath();
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  function update(delta) {
-    elapsed += delta;
-    const left = keys.has('ArrowLeft') || keys.has('a') || keys.has('A');
-    const right = keys.has('ArrowRight') || keys.has('d') || keys.has('D');
-    if (left !== right) player.x += (right ? 1 : -1) * player.speed * delta;
-    player.x = Math.max(player.radius + 3, Math.min(width - player.radius - 3, player.x));
-
-    spawnTimer += delta;
-    const interval = Math.max(.34, .82 - elapsed * .005);
-    while (spawnTimer >= interval) {
-      spawnTimer -= interval;
-      spawnObject();
-    }
-
-    for (let i = stars.length - 1; i >= 0; i--) {
-      const item = stars[i];
-      item.y += item.speed * delta;
-      if (Math.hypot(item.x - player.x, item.y - player.y) < item.radius + player.radius) {
-        stars.splice(i, 1);
-        score += 10;
-        scoreElement.textContent = formatScore(score);
-        playTone(700 + Math.min(score, 600), .07);
-      } else if (item.y > height + item.radius) stars.splice(i, 1);
-    }
-
-    for (const item of hazards) {
-      item.y += item.speed * delta;
-      if (Math.hypot(item.x - player.x, item.y - player.y) < item.radius + player.radius * .72) {
-        endGame();
-        return;
-      }
-    }
-    for (let i = hazards.length - 1; i >= 0; i--) {
-      if (hazards[i].y > height + hazards[i].radius) hazards.splice(i, 1);
-    }
-  }
-
   function frame(time) {
     const delta = Math.min((time - lastTime) / 1000, .04);
     lastTime = time;
-    drawBackground(time);
-    if (state === 'playing') {
-      update(delta);
-      for (const item of stars) drawCollectible(item, time);
-      for (const item of hazards) drawHazard(item);
-      drawPlayer(time);
-    } else {
-      for (const item of stars) drawCollectible(item, time);
-      drawPlayer(time);
+    animationTime = time;
+    update(delta);
+    if (toastTimer > 0) {
+      toastTimer -= delta;
+      if (toastTimer <= 0) toast.classList.add('hidden');
     }
+    render(time);
     requestAnimationFrame(frame);
   }
 
-  document.getElementById('start-button').addEventListener('click', startGame);
-  document.getElementById('again-button').addEventListener('click', startGame);
+  startButton.addEventListener('click', () => {
+    active = true;
+    dispatchCard.classList.add('is-active');
+    startButton.querySelector('span').textContent = 'Route in progress';
+    startButton.querySelector('span:last-child').textContent = '✓';
+    startButton.setAttribute('aria-label', 'Delivery route in progress');
+    statusElement.textContent = 'Drive to Supply Depot';
+    routeHintElement.textContent = 'PICK UP A MEDICAL KIT';
+    playTone(520, .1);
+  });
+
   soundButton.addEventListener('click', () => {
     soundEnabled = !soundEnabled;
     soundButton.setAttribute('aria-pressed', String(soundEnabled));
@@ -295,9 +566,9 @@
   });
 
   window.addEventListener('keydown', (event) => {
-    if (['ArrowLeft', 'ArrowRight', ' '].includes(event.key)) event.preventDefault();
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(event.key)) event.preventDefault();
     keys.add(event.key);
-    if (event.key === ' ' && state !== 'playing') startGame();
+    if (event.key === ' ' && !active) startButton.click();
   });
   window.addEventListener('keyup', (event) => keys.delete(event.key));
   window.addEventListener('blur', () => keys.clear());

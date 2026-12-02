@@ -3,59 +3,53 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#080d1b">
-  <meta name="description" content="A small, atmospheric arcade game. Collect the light and dodge the dark.">
-  <title>Starfall — A Tiny Arcade Adventure</title>
+  <meta name="theme-color" content="#101a22">
+  <meta name="description" content="Deliver essential medical supplies across a busy neighborhood.">
+  <title>MediRoute — Neighborhood Dispatch</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main class="game-shell">
     <header class="topbar">
-      <a class="wordmark" href="#" aria-label="Starfall home"><span class="wordmark-icon">✳</span> STARFALL</a>
-      <span class="topbar-note">A LITTLE ARCADE ADVENTURE</span>
-      <button class="sound-toggle" type="button" aria-label="Toggle sound" aria-pressed="false">
-        <span class="sound-icon" aria-hidden="true">♪</span><span class="sound-label">SOUND OFF</span>
-      </button>
+      <a class="wordmark" href="#" aria-label="MediRoute home"><span class="brand-cross" aria-hidden="true">+</span> MEDIROUTE</a>
+      <span class="topbar-note">NEIGHBORHOOD DISPATCH <span class="topbar-divider">/</span> SHIFT 01</span>
+      <div class="topbar-right"><span class="online-dot"></span> CITY SERVICES ONLINE</div>
     </header>
 
-    <section class="game-frame" aria-label="Starfall game">
-      <canvas id="game-canvas" aria-label="Starfall game canvas"></canvas>
+    <section class="game-frame" aria-label="MediRoute neighborhood delivery map">
+      <canvas id="game-canvas" aria-label="Top-down neighborhood map with roads, medical buildings, and delivery locations"></canvas>
 
       <div class="game-hud" aria-live="polite">
-        <div class="hud-item"><span class="hud-label">SCORE</span><span class="hud-value" id="score">0000</span></div>
-        <div class="hud-center"><span class="level-indicator"><span class="status-dot"></span> <span id="status">READY WHEN YOU ARE</span></span></div>
-        <div class="hud-item hud-right"><span class="hud-label">BEST</span><span class="hud-value" id="best">0000</span></div>
+        <div class="hud-task">
+          <span class="hud-label">DISPATCH ORDER <span class="order-id">MR-024</span></span>
+          <span class="hud-value" id="status">Ready for dispatch</span>
+        </div>
+        <div class="hud-center"><span class="status-pulse"></span><span id="route-hint">PICK UP A MEDICAL KIT</span></div>
+        <div class="hud-deliveries"><span class="hud-label">DELIVERIES</span><strong id="deliveries">00</strong></div>
       </div>
 
-      <div class="overlay" id="overlay">
-        <div class="title-card">
-          <div class="eyebrow"><span class="eyebrow-line"></span> A GAME FOR THE IN-BETWEEN <span class="eyebrow-line"></span></div>
-          <div class="title-mark" aria-hidden="true"><span class="orbit orbit-one"></span><span class="orbit orbit-two"></span><span class="title-star">✳</span></div>
-          <h1>STARFALL<span class="title-period">.</span></h1>
-          <p class="tagline">Find your light. Keep it close.</p>
-          <p class="intro-copy">Drift through the quiet, gather falling stars,<br>and steer clear of the shadows.</p>
-          <button class="start-button" id="start-button" type="button">
-            <span>Start game</span><span class="button-arrow" aria-hidden="true">↗</span>
-          </button>
-          <div class="control-hint"><span class="keycap">←</span><span class="keycap">→</span><span>or</span><span class="keycap key-wide">A</span><span class="keycap key-wide">D</span><span>to move</span></div>
-        </div>
-        <div class="corner-note">01 <span class="corner-rule"></span> ENDLESS MODE</div>
+      <div class="map-location pickup-label"><span class="location-icon pickup-icon">+</span><span><b>SUPPLY DEPOT</b><small>PICKUP POINT</small></span></div>
+      <div class="map-location delivery-label"><span class="location-icon delivery-icon">+</span><span><b>COMMUNITY CLINIC</b><small>DELIVERY POINT</small></span></div>
+
+      <div class="dispatch-card">
+        <div class="dispatch-heading"><span class="dispatch-indicator"></span> NEXT RUN <span class="dispatch-order">#024</span></div>
+        <div class="dispatch-route"><span class="route-node node-pickup"></span><span>Supply Depot</span><span class="route-dots"></span><span class="route-node node-drop"></span><span>Community Clinic</span></div>
+        <button class="start-button" id="start-button" type="button"><span>Start delivery</span><span aria-hidden="true">→</span></button>
       </div>
 
-      <div class="game-over hidden" id="game-over">
-        <div class="game-over-card">
-          <span class="eyebrow">THE NIGHT GOES ON</span>
-          <h2>Not quite<br>your night<span class="title-period">.</span></h2>
-          <p>You collected <strong id="final-score">0</strong> stars.</p>
-          <button class="start-button" id="again-button" type="button"><span>Try again</span><span class="button-arrow" aria-hidden="true">↗</span></button>
-        </div>
+      <div class="map-legend" aria-label="Map legend">
+        <span><i class="legend-dot legend-pickup"></i> PICKUP</span>
+        <span><i class="legend-dot legend-drop"></i> DROP-OFF</span>
+        <span><i class="legend-square"></i> OBSTACLE</span>
       </div>
+
+      <div class="delivery-toast hidden" id="delivery-toast" role="status">Medical kit delivered!</div>
     </section>
 
     <footer class="footer">
-      <span>MADE FOR THE NIGHT SKY <span class="footer-star">✳</span></span>
-      <span class="footer-center">COLLECT THE STARS <span class="footer-dash">—</span> AVOID THE SHADOWS</span>
-      <span class="footer-right">A TINY GAME BY YOU</span>
+      <span class="control-instructions"><span class="keycap">W</span><span class="keycap">A</span><span class="keycap">S</span><span class="keycap">D</span> <span class="footer-copy">or arrow keys to drive</span></span>
+      <span class="footer-center">EVERY DELIVERY MAKES A DIFFERENCE <span class="footer-cross">+</span></span>
+      <button class="sound-toggle" type="button" aria-label="Toggle sound" aria-pressed="false"><span aria-hidden="true">♪</span> <span class="sound-label">SOUND OFF</span></button>
     </footer>
   </main>
   <script src="game.js"></script>
