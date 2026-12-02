@@ -11,7 +11,7 @@
   const toast = document.getElementById('delivery-toast');
   const soundButton = document.querySelector('.sound-toggle');
   const keys = new Set();
-  const player = { x: .5, y: .75, angle: -Math.PI / 2, speed: 184 };
+  const player = { x: .5, y: .75, angle: 0, speed: 184, moving: false };
   const pickup = { x: .355, y: .37 };
   const dropoff = { x: .705, y: .655 };
   const buildings = [
@@ -379,33 +379,52 @@
     ctx.restore();
   }
 
-  function drawAmbulance(time) {
+  function drawCourier(time) {
     const x = X(player.x);
     const y = Y(player.y);
     const s = Math.max(0.7, Math.min(1.25, width / 800));
+    const stride = player.moving ? Math.sin(time * .019) * 3 : 0;
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(player.angle);
     ctx.scale(s, s);
     ctx.fillStyle = 'rgba(29, 48, 39, .28)';
     ctx.beginPath();
-    ctx.ellipse(2, 5, 17, 11, 0, 0, Math.PI * 2);
+    ctx.ellipse(2, 5, 14, 11, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    roundedRect(-15, -20, 30, 40, 6, '#2e3936');
-    roundedRect(-13, -19, 26, 38, 5, '#f1f2df', '#74857a');
-    roundedRect(-10, -13, 20, 10, 3, '#82988d');
-    ctx.fillStyle = 'rgba(233, 246, 224, .73)';
-    ctx.fillRect(-8, -11, 7, 2);
-    roundedRect(-9, 2, 18, 12, 3, '#e0ead8');
-    roundedRect(-3, -1, 6, 12, 2, '#3f8d6a');
-    roundedRect(-6, 2, 12, 6, 2, '#3f8d6a');
-    ctx.fillStyle = '#e5a56a';
-    ctx.fillRect(-10, -18, 5, 2);
-    ctx.fillRect(5, -18, 5, 2);
-    const flash = Math.sin(time * .014) > 0;
-    roundedRect(-8, -21, 7, 3, 1, flash ? '#fa7772' : '#e5a56a');
-    roundedRect(1, -21, 7, 3, 1, flash ? '#a9edc3' : '#e5a56a');
+    roundedRect(-5, 4 + stride, 5, 10, 2, '#30443b');
+    roundedRect(1, 4 - stride, 5, 10, 2, '#30443b');
+    roundedRect(-6, 11 + stride, 6, 3, 1.5, '#e9e9d8');
+    roundedRect(1, 11 - stride, 6, 3, 1.5, '#e9e9d8');
+
+    roundedRect(-10, -4 + stride * .35, 4, 10, 2, '#d6e8d9', '#779587');
+    roundedRect(6, -4 - stride * .35, 4, 10, 2, '#d6e8d9', '#779587');
+    roundedRect(-7, -5, 14, 14, 5, '#f4f3e5', '#768b7b');
+    roundedRect(-7, -1, 14, 6, 3, '#e8ead9');
+    roundedRect(5, -2, 7, 10, 2.5, '#39866a', '#245b4c');
+    roundedRect(6, 0, 5, 2, 1, '#e2f1d8');
+    roundedRect(7.5, -1.5, 2, 5, 1, '#e2f1d8');
+
+    ctx.fillStyle = '#e5b184';
+    ctx.beginPath();
+    ctx.arc(0, -9, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#3a5146';
+    ctx.beginPath();
+    ctx.arc(0, -10.5, 6.6, Math.PI, Math.PI * 2);
+    ctx.lineTo(6.6, -8);
+    ctx.quadraticCurveTo(0, -5.8, -6.6, -8);
+    ctx.closePath();
+    ctx.fill();
+    roundedRect(-3, -12, 6, 2, 1, '#d3ecbd');
+    roundedRect(-1, -14, 2, 6, 1, '#d3ecbd');
+    ctx.fillStyle = '#4c4a3f';
+    ctx.beginPath();
+    ctx.arc(-2.2, -8.1, .7, 0, Math.PI * 2);
+    ctx.arc(2.2, -8.1, .7, 0, Math.PI * 2);
+    ctx.fill();
+
     if (carryingKit) {
       ctx.strokeStyle = 'rgba(255, 211, 128, .95)';
       ctx.lineWidth = 2;
@@ -451,12 +470,13 @@
     drawSmallDetails();
     drawMarker(pickup, 'pickup', time);
     drawMarker(dropoff, 'dropoff', time);
-    drawAmbulance(time);
+    drawCourier(time);
   }
 
   function collidesAt(x, y) {
-    const radiusX = .014;
-    const radiusY = .024;
+    const spriteScale = Math.max(0.7, Math.min(1.25, width / 800));
+    const radiusX = 18 * spriteScale / width;
+    const radiusY = 18 * spriteScale / height;
     for (const building of buildings) {
       if (x + radiusX > building.x && x - radiusX < building.x + building.w &&
           y + radiusY > building.y && y - radiusY < building.y + building.h) return true;
@@ -473,22 +493,32 @@
   }
 
   function update(delta) {
-    if (!active) return;
+    if (!active) {
+      player.moving = false;
+      return;
+    }
     const left = keys.has('ArrowLeft') || keys.has('a') || keys.has('A');
     const right = keys.has('ArrowRight') || keys.has('d') || keys.has('D');
     const up = keys.has('ArrowUp') || keys.has('w') || keys.has('W');
     const down = keys.has('ArrowDown') || keys.has('s') || keys.has('S');
     let dx = Number(right) - Number(left);
     let dy = Number(down) - Number(up);
+    player.moving = false;
     if (dx || dy) {
+      const startX = player.x;
+      const startY = player.y;
       const length = Math.hypot(dx, dy);
       dx /= length;
       dy /= length;
       player.angle = Math.atan2(dy, dx) + Math.PI / 2;
-      const nextX = Math.max(.025, Math.min(.975, player.x + dx * player.speed * delta / width));
-      const nextY = Math.max(.07, Math.min(.965, player.y + dy * player.speed * delta / height));
+      const spriteScale = Math.max(0.7, Math.min(1.25, width / 800));
+      const marginX = (21 * spriteScale + 2) / width;
+      const marginY = (21 * spriteScale + 2) / height;
+      const nextX = Math.max(.015 + marginX, Math.min(.985 - marginX, player.x + dx * player.speed * delta / width));
+      const nextY = Math.max(.075 + marginY, Math.min(.965 - marginY, player.y + dy * player.speed * delta / height));
       if (!collidesAt(nextX, player.y)) player.x = nextX;
       if (!collidesAt(player.x, nextY)) player.y = nextY;
+      player.moving = player.x !== startX || player.y !== startY;
     }
 
     if (!carryingKit && nearTarget(pickup)) {
@@ -553,7 +583,7 @@
     startButton.querySelector('span').textContent = 'Route in progress';
     startButton.querySelector('span:last-child').textContent = '✓';
     startButton.setAttribute('aria-label', 'Delivery route in progress');
-    statusElement.textContent = 'Drive to Supply Depot';
+    statusElement.textContent = 'Head to Supply Depot';
     routeHintElement.textContent = 'PICK UP A MEDICAL KIT';
     playTone(520, .1);
   });
