@@ -74,6 +74,7 @@ button { font: inherit; }
 .order-id { margin-left: auto; color: #70837b; font: 7px var(--mono); }
 .hud-value { display: block; overflow: hidden; color: #f2f5ee; font: 500 11px/1.2 var(--display); text-overflow: ellipsis; white-space: nowrap; }
 .hud-prompt { color: #8fa79b; font: 7px var(--mono); letter-spacing: .06em; }
+.hud-prompt.is-interactive { color: var(--amber); text-shadow: 0 0 8px rgba(255, 210, 123, .35); }
 .hud-metrics { display: grid; min-width: 0; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: center; gap: 10px; }
 .hud-metric { display: flex; min-width: 0; align-items: center; gap: 7px; }
 .metric-copy { display: flex; min-width: 0; flex-direction: column; gap: 3px; }

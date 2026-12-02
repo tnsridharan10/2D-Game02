@@ -55,10 +55,12 @@
   let height = 0;
   let pixelRatio = 1;
   let active = false;
+  let missionCompleted = false;
   let carriedSupply = null;
   let deliveries = 0;
   let lastTime = 0;
   let animationTime = 0;
+  let deliveryEffectStartedAt = null;
   let toastTimer = 0;
   let audioContext = null;
   let soundEnabled = false;
@@ -94,6 +96,11 @@
   }
 
   function updateMissionObjective() {
+    if (missionCompleted) {
+      statusElement.textContent = 'Mission complete!';
+      return;
+    }
+
     if (!active) {
       statusElement.textContent = 'Start delivery route';
       return;
@@ -112,9 +119,29 @@
 
   function updateRouteHint() {
     const nextSupply = getNextSupply();
-    if (carriedSupply) routeHintElement.textContent = 'COMMUNITY CLINIC · PRESS E';
-    else if (nextSupply) routeHintElement.textContent = `DEPOT: ${nextSupply.name.toUpperCase()} · PRESS E`;
-    else routeHintElement.textContent = 'ALL SUPPLIES DELIVERED';
+    let hint = '';
+    let isInteractive = false;
+
+    if (missionCompleted) {
+      hint = 'ALL SUPPLIES DELIVERED · MISSION COMPLETE';
+    } else if (carriedSupply) {
+      if (active && nearTarget(dropoff)) {
+        hint = `PRESS E TO DELIVER ${carriedSupply.displayName.toUpperCase()}`;
+        isInteractive = true;
+      } else {
+        hint = `COMMUNITY CLINIC · ${carriedSupply.displayName.toUpperCase()}`;
+      }
+    } else if (nextSupply && active && nearTarget(pickup)) {
+      hint = `PRESS E TO COLLECT ${nextSupply.displayName.toUpperCase()}`;
+      isInteractive = true;
+    } else if (nextSupply) {
+      hint = `DEPOT: ${nextSupply.name.toUpperCase()}`;
+    } else {
+      hint = 'ALL SUPPLIES DELIVERED';
+    }
+
+    if (routeHintElement.textContent !== hint) routeHintElement.textContent = hint;
+    routeHintElement.classList.toggle('is-interactive', isInteractive);
   }
 
   function resize() {
@@ -479,6 +506,37 @@
     ctx.restore();
   }
 
+  function drawDeliveryEffect(time) {
+    if (deliveryEffectStartedAt === null) return;
+    const elapsed = time - deliveryEffectStartedAt;
+    const duration = 900;
+    if (elapsed >= duration) {
+      deliveryEffectStartedAt = null;
+      return;
+    }
+
+    const progress = elapsed / duration;
+    const x = X(dropoff.x);
+    const y = Y(dropoff.y);
+    const alpha = 1 - progress;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = '#fff0bd';
+    ctx.lineWidth = Math.max(1.5, width * .0025);
+    ctx.beginPath();
+    ctx.arc(x, y, 10 + progress * 36, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#fff0bd';
+    for (let i = 0; i < 8; i++) {
+      const angle = i * Math.PI / 4;
+      const distance = 12 + progress * 25;
+      ctx.beginPath();
+      ctx.arc(x + Math.cos(angle) * distance, y + Math.sin(angle) * distance, Math.max(1.5, 3 * (1 - progress)), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function drawCourier(time) {
     const x = X(player.x);
     const y = Y(player.y);
@@ -572,6 +630,7 @@
     drawMarker(pickup, 'pickup', time);
     drawMarker(dropoff, 'dropoff', time);
     drawCourier(time);
+    drawDeliveryEffect(time);
   }
 
   function overlapsRect(x, y, radiusX, radiusY, rect) {
@@ -652,12 +711,17 @@
       const deliveredSupply = carriedSupply;
       carriedSupply = null;
       deliveries++;
+      deliveryEffectStartedAt = performance.now();
+      missionCompleted = deliveries === supplies.length;
+      if (missionCompleted) active = false;
       updateSupplyHud();
       updateMissionObjective();
       updateRouteHint();
-      toast.textContent = `${deliveredSupply.name} delivered!`;
+      toast.textContent = missionCompleted
+        ? `Mission complete! All ${supplies.length} medical supplies delivered.`
+        : `${deliveredSupply.name} delivered!`;
       toast.classList.remove('hidden');
-      toastTimer = 2.2;
+      toastTimer = missionCompleted ? 4 : 2.2;
       playTone(820, .16);
       return;
     }
@@ -711,6 +775,7 @@
       if (toastTimer <= 0) toast.classList.add('hidden');
     }
     render(time);
+    updateRouteHint();
     requestAnimationFrame(frame);
   }
 
