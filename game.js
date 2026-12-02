@@ -6,6 +6,10 @@
   const statusElement = document.getElementById('status');
   const routeHintElement = document.getElementById('route-hint');
   const deliveriesElement = document.getElementById('deliveries');
+  const cargoPanel = document.getElementById('cargo-panel');
+  const cargoIcon = document.getElementById('cargo-icon');
+  const cargoSupplyElement = document.getElementById('cargo-supply');
+  const supplyStock = document.getElementById('supply-stock');
   const dispatchCard = document.querySelector('.dispatch-card');
   const startButton = document.getElementById('start-button');
   const toast = document.getElementById('delivery-toast');
@@ -13,7 +17,15 @@
   const keys = new Set();
   const player = { x: .5, y: .75, angle: 0, speed: 184, moving: false };
   const pickup = { x: .355, y: .37 };
-  const dropoff = { x: .705, y: .655 };
+  const dropoff = { x: .705, y: .645 };
+  const supplies = [
+    { id: 'first-aid-kit', name: 'First Aid Kit', displayName: 'First Aid Kit', code: 'FA' },
+    { id: 'medicine-box', name: 'Medicine Box', displayName: 'Medicine Box', code: 'RX' },
+    { id: 'oxygen-cylinder', name: 'Oxygen Cylinder', displayName: 'Oxygen Cylinder', code: 'O2' },
+    { id: 'emergency-medical-bag', name: 'Emergency Medical Bag', displayName: 'Emergency Bag', code: 'EM' }
+  ];
+  const collectedSupplyIds = new Set();
+  const stockChips = Array.from(supplyStock.querySelectorAll('.stock-chip'));
   const buildings = [
     { x: .058, y: .105, w: .27, h: .225, name: 'SUPPLY DEPOT', type: 'depot', color: '#e5cda9' },
     { x: .672, y: .105, w: .27, h: .225, name: 'NORTHSIDE HEALTH', type: 'clinic', color: '#b8d5c7' },
@@ -38,7 +50,7 @@
   let height = 0;
   let pixelRatio = 1;
   let active = false;
-  let carryingKit = false;
+  let carriedSupply = null;
   let deliveries = 0;
   let lastTime = 0;
   let animationTime = 0;
@@ -48,6 +60,33 @@
 
   const X = (value) => value * width;
   const Y = (value) => value * height;
+
+  function getNextSupply() {
+    return supplies.find((supply) => !collectedSupplyIds.has(supply.id)) || null;
+  }
+
+  function updateSupplyHud() {
+    cargoIcon.textContent = carriedSupply ? carriedSupply.code : '—';
+    cargoSupplyElement.textContent = carriedSupply ? carriedSupply.displayName.toUpperCase() : 'EMPTY';
+    cargoPanel.classList.toggle('is-carrying', Boolean(carriedSupply));
+
+    const nextSupply = getNextSupply();
+    for (const chip of stockChips) {
+      const supply = supplies.find((item) => item.id === chip.dataset.supplyId);
+      const isCollected = collectedSupplyIds.has(supply.id);
+      chip.classList.toggle('is-carrying', Boolean(carriedSupply && carriedSupply.id === supply.id));
+      chip.classList.toggle('is-collected', isCollected && (!carriedSupply || carriedSupply.id !== supply.id));
+      chip.classList.toggle('is-next', !isCollected && nextSupply.id === supply.id);
+      chip.setAttribute('aria-label', `${supply.name}: ${isCollected ? 'collected' : 'available'}`);
+    }
+  }
+
+  function updateRouteHint() {
+    const nextSupply = getNextSupply();
+    if (carriedSupply) routeHintElement.textContent = 'COMMUNITY CLINIC · PRESS E';
+    else if (nextSupply) routeHintElement.textContent = `DEPOT: ${nextSupply.name.toUpperCase()} · PRESS E`;
+    else routeHintElement.textContent = 'ALL SUPPLIES DELIVERED';
+  }
 
   function resize() {
     const rect = canvas.getBoundingClientRect();
@@ -325,8 +364,9 @@
   }
 
   function drawRoute() {
-    const points = carryingKit
-      ? [[.355, .37], [.355, .5], [.5, .5], [.5, .655], [.705, .655]]
+    if (!carriedSupply && !getNextSupply()) return;
+    const points = carriedSupply
+      ? [[.355, .37], [.355, .5], [.5, .5], [.5, .645], [.705, .645]]
       : [[player.x, player.y], [.5, .5], [.355, .5], [.355, .37]];
 
     ctx.save();
@@ -338,8 +378,8 @@
     ctx.lineWidth = Math.max(2, width * .0022);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = carryingKit ? 'rgba(255, 213, 127, .75)' : 'rgba(174, 241, 198, .78)';
-    ctx.shadowColor = carryingKit ? 'rgba(255, 213, 127, .3)' : 'rgba(174, 241, 198, .3)';
+    ctx.strokeStyle = carriedSupply ? 'rgba(255, 213, 127, .75)' : 'rgba(174, 241, 198, .78)';
+    ctx.shadowColor = carriedSupply ? 'rgba(255, 213, 127, .3)' : 'rgba(174, 241, 198, .3)';
     ctx.shadowBlur = 5;
     ctx.stroke();
     ctx.restore();
@@ -349,7 +389,8 @@
     const x = X(target.x);
     const y = Y(target.y);
     const isPickup = type === 'pickup';
-    const isActive = isPickup ? !carryingKit : carryingKit;
+    const nextSupply = getNextSupply();
+    const isActive = isPickup ? !carriedSupply && Boolean(nextSupply) : Boolean(carriedSupply);
     if (!isActive) return;
     const color = isPickup ? '#a9edc3' : '#ffd27b';
     const pulse = 1 + (Math.sin(time * .005) + 1) * .08;
@@ -367,14 +408,20 @@
     ctx.arc(x, y, 8, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
-    ctx.fillStyle = '#263d31';
-    ctx.fillRect(x - 1.4, y - 5, 2.8, 10);
-    ctx.fillRect(x - 5, y - 1.4, 10, 2.8);
-    if (isPickup && !carryingKit) {
+    if (isPickup && nextSupply) {
+      ctx.fillStyle = '#263d31';
+      ctx.font = `700 ${Math.max(6, width * .007)}px "DM Mono", monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(nextSupply.code, x, y + .5);
       roundedRect(x + 9, y - 9, 10, 10, 2, '#f4f3dc', '#51694f');
       ctx.fillStyle = '#3e8064';
       ctx.fillRect(x + 13, y - 7, 2, 6);
       ctx.fillRect(x + 11, y - 5, 6, 2);
+    } else {
+      ctx.fillStyle = '#263d31';
+      ctx.fillRect(x - 1.4, y - 5, 2.8, 10);
+      ctx.fillRect(x - 5, y - 1.4, 10, 2.8);
     }
     ctx.restore();
   }
@@ -425,7 +472,7 @@
     ctx.arc(2.2, -8.1, .7, 0, Math.PI * 2);
     ctx.fill();
 
-    if (carryingKit) {
+    if (carriedSupply) {
       ctx.strokeStyle = 'rgba(255, 211, 128, .95)';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -521,25 +568,42 @@
       player.moving = player.x !== startX || player.y !== startY;
     }
 
-    if (!carryingKit && nearTarget(pickup)) {
-      carryingKit = true;
-      statusElement.textContent = 'Medical kit on board';
-      routeHintElement.textContent = 'DELIVER TO COMMUNITY CLINIC';
-      toast.textContent = 'Medical kit picked up!';
-      toast.classList.remove('hidden');
-      toastTimer = 1.8;
-      playTone(680, .12);
-    } else if (carryingKit && nearTarget(dropoff)) {
-      carryingKit = false;
+  }
+
+  function interact() {
+    if (!active) return;
+
+    if (carriedSupply) {
+      if (!nearTarget(dropoff)) return;
+      const deliveredSupply = carriedSupply;
+      carriedSupply = null;
       deliveries++;
       deliveriesElement.textContent = String(deliveries).padStart(2, '0');
-      statusElement.textContent = 'Delivery complete — return to depot';
-      routeHintElement.textContent = 'PICK UP THE NEXT MEDICAL KIT';
-      toast.textContent = 'Medical kit delivered!';
+      statusElement.textContent = `Delivered: ${deliveredSupply.displayName}`;
+      updateSupplyHud();
+      updateRouteHint();
+      toast.textContent = `${deliveredSupply.name} delivered!`;
       toast.classList.remove('hidden');
       toastTimer = 2.2;
       playTone(820, .16);
+      return;
     }
+
+    if (!nearTarget(pickup)) return;
+    const supply = getNextSupply();
+    if (!supply) {
+      updateRouteHint();
+      return;
+    }
+    collectedSupplyIds.add(supply.id);
+    carriedSupply = supply;
+    statusElement.textContent = `Picked up: ${supply.displayName}`;
+    updateSupplyHud();
+    updateRouteHint();
+    toast.textContent = `${supply.name} picked up!`;
+    toast.classList.remove('hidden');
+    toastTimer = 1.8;
+    playTone(680, .12);
   }
 
   function playTone(frequency, duration) {
@@ -578,13 +642,15 @@
   }
 
   startButton.addEventListener('click', () => {
+    if (active) return;
     active = true;
     dispatchCard.classList.add('is-active');
     startButton.querySelector('span').textContent = 'Route in progress';
     startButton.querySelector('span:last-child').textContent = '✓';
     startButton.setAttribute('aria-label', 'Delivery route in progress');
     statusElement.textContent = 'Head to Supply Depot';
-    routeHintElement.textContent = 'PICK UP A MEDICAL KIT';
+    startButton.disabled = true;
+    updateRouteHint();
     playTone(520, .1);
   });
 
@@ -597,6 +663,11 @@
 
   window.addEventListener('keydown', (event) => {
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(event.key)) event.preventDefault();
+    if (event.key.toLowerCase() === 'e' && !event.repeat) {
+      event.preventDefault();
+      interact();
+      return;
+    }
     keys.add(event.key);
     if (event.key === ' ' && !active) startButton.click();
   });
@@ -605,6 +676,8 @@
   window.addEventListener('resize', resize);
 
   resize();
+  updateSupplyHud();
+  updateRouteHint();
   lastTime = performance.now();
   requestAnimationFrame(frame);
 })();

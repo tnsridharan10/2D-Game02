@@ -70,6 +70,11 @@ button { font: inherit; }
 .hud-label { color: #a3b2ac; font: 8px var(--mono); letter-spacing: .13em; }
 .order-id { margin-left: 7px; color: #70837b; }
 .hud-value { color: #f2f5ee; font: 500 12px var(--display); }
+.hud-cargo { position: absolute; left: 25%; display: flex; align-items: center; gap: 7px; min-width: 134px; }
+.cargo-icon { display: grid; width: 27px; height: 27px; flex: 0 0 auto; place-items: center; border: 1px solid rgba(169, 237, 195, .24); border-radius: 5px; color: var(--mint); background: rgba(169, 237, 195, .1); font: 500 8px var(--mono); }
+.hud-cargo.is-carrying .cargo-icon { border-color: rgba(255, 210, 123, .55); color: var(--amber); background: rgba(255, 210, 123, .11); }
+.cargo-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cargo-copy strong { max-width: 118px; overflow: hidden; color: #f2f5ee; font: 500 9px var(--display); text-overflow: ellipsis; white-space: nowrap; }
 .hud-center { position: absolute; left: 50%; display: flex; align-items: center; gap: 9px; transform: translateX(-50%); color: #b8c5bb; font: 8px var(--mono); letter-spacing: .1em; white-space: nowrap; }
 .status-pulse { width: 5px; height: 5px; }
 .hud-deliveries { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 70px; }
@@ -92,6 +97,18 @@ button { font: inherit; }
 .route-node { width: 7px; height: 7px; flex: 0 0 auto; border: 2px solid var(--mint); border-radius: 50%; }
 .node-drop { border-color: var(--amber); }
 .route-dots { width: 17px; border-top: 1px dashed #7e9084; }
+.supply-stock { display: flex; align-items: center; gap: 6px; margin: -3px 0 9px; }
+.stock-heading { margin-right: auto; color: #82938c; font: 7px var(--mono); letter-spacing: .1em; }
+.stock-chip { display: grid; width: 22px; height: 18px; place-items: center; border: 1px solid rgba(212, 229, 207, .2); border-radius: 3px; color: #c1d0c3; background: rgba(226, 238, 216, .06); transition: opacity .16s ease, border-color .16s ease, color .16s ease; }
+.stock-code { font: 6px var(--mono); }
+.stock-chip[data-supply-id="first-aid-kit"] .stock-code { color: #a9edc3; }
+.stock-chip[data-supply-id="medicine-box"] .stock-code { color: #c4b8ff; }
+.stock-chip[data-supply-id="oxygen-cylinder"] .stock-code { color: #8bd9f1; }
+.stock-chip[data-supply-id="emergency-medical-bag"] .stock-code { color: #ffc184; }
+.stock-chip.is-next { border-color: rgba(169, 237, 195, .72); color: var(--mint); }
+.stock-chip.is-carrying { border-color: rgba(255, 210, 123, .8); color: var(--amber); background: rgba(255, 210, 123, .1); }
+.stock-chip.is-carrying .stock-code { color: var(--amber); }
+.stock-chip.is-collected { opacity: .35; }
 .start-button { display: flex; width: 100%; align-items: center; justify-content: space-between; padding: 8px 10px; border: 1px solid #b2ebc6; border-radius: 3px; color: #15241d; background: var(--mint); cursor: pointer; font: 600 10px var(--body); transition: background .18s ease, transform .18s ease; }
 .start-button:hover { transform: translateY(-1px); background: #c3f5d2; }
 .start-button:focus-visible, .sound-toggle:focus-visible { outline: 2px solid white; outline-offset: 3px; }
@@ -128,6 +145,11 @@ button { font: inherit; }
   .hud-label { font-size: 6px; }
   .hud-value { font-size: 9px; }
   .hud-center { top: 47px; font-size: 6px; }
+  .hud-cargo { top: 5px; left: 52%; gap: 4px; min-width: 0; transform: translateX(-50%); }
+  .cargo-icon { width: 21px; height: 21px; border-radius: 4px; font-size: 6px; }
+  .cargo-copy { gap: 1px; }
+  .cargo-copy .hud-label { font-size: 5px; }
+  .cargo-copy strong { max-width: 90px; font-size: 7px; }
   .hud-deliveries { min-width: 40px; }
   .hud-deliveries strong { font-size: 13px; }
   .map-location { gap: 4px; padding: 4px; border-radius: 4px; }
@@ -141,6 +163,10 @@ button { font: inherit; }
   .dispatch-route { gap: 4px; margin: 6px 0; font-size: 6px; }
   .route-dots { width: 8px; }
   .route-node { width: 6px; height: 6px; }
+  .supply-stock { gap: 3px; margin: -2px 0 5px; }
+  .stock-heading { font-size: 5px; }
+  .stock-chip { width: 18px; height: 16px; }
+  .stock-code { font-size: 5px; }
   .start-button { padding: 6px; font-size: 8px; }
   .map-legend { right: 7px; bottom: 7px; gap: 6px; padding: 6px; font-size: 5px; }
   .map-legend span { gap: 3px; }
