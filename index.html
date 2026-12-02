@@ -4,26 +4,26 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101a22">
-  <meta name="description" content="Learn movement, collection, delivery, and collision basics in Level 1 Medical Supply Training.">
-  <title>MediRoute — Medical Supply Training</title>
+  <meta name="description" content="Navigate five increasingly challenging medical supply delivery missions in MediRoute.">
+  <title>MediRoute — Emergency Supply Dispatch</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main class="game-shell">
     <header class="topbar">
       <a class="wordmark" href="#" aria-label="MediRoute home"><span class="brand-cross" aria-hidden="true">+</span> MEDIROUTE</a>
-      <span class="topbar-note">MEDICAL SUPPLY TRAINING <span class="topbar-divider">/</span> LEVEL 01</span>
-      <div class="topbar-right"><span class="online-dot"></span> CITY SERVICES ONLINE</div>
+      <span class="topbar-note" id="current-level-note">EMERGENCY SUPPLY DISPATCH <span class="topbar-divider">/</span> LEVEL 01</span>
+      <div class="topbar-right"><span class="online-dot"></span> CITY SERVICES ONLINE <button class="pause-button hidden" id="pause-button" type="button" aria-label="Pause game">Ⅱ</button></div>
     </header>
 
-    <section class="game-frame" aria-label="Level 1 medical facility training map">
+    <section class="game-frame" aria-label="MediRoute medical supply delivery game">
       <canvas id="game-canvas" aria-label="Small medical facility with a supply room, clinic, pathways, obstacles, and delivery locations"></canvas>
 
       <div class="game-hud" aria-live="polite">
         <div class="hud-task">
           <div class="hud-kicker">
-            <span class="hud-label">MEDICAL SUPPLY TRAINING</span>
-            <span class="hud-level">LEVEL <strong>01</strong> · BEGINNER</span>
+            <span class="hud-label" id="objective-label">MEDICAL SUPPLY TRAINING</span>
+            <span class="hud-level" id="level-label">LEVEL <strong>01</strong> · BEGINNER</span>
             <span class="order-id">BEGINNER</span>
           </div>
           <strong class="hud-value" id="status">Begin Level 1 training</strong>
@@ -34,8 +34,8 @@
             <span class="metric-icon health-icon" aria-hidden="true">+</span>
             <span class="metric-copy">
               <span class="hud-label">HEALTH</span>
-              <strong>100%</strong>
-              <span class="health-meter" role="progressbar" aria-label="Player health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span></span></span>
+              <strong id="health-value">100%</strong>
+              <span class="health-meter" role="progressbar" aria-label="Player health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span id="health-bar"></span></span>
             </span>
           </div>
           <div class="hud-metric cargo-metric" id="cargo-panel">
@@ -73,26 +73,29 @@
             </svg>
             <span class="metric-copy">
               <span class="hud-label">TIMER</span>
-              <strong>NO TIMER</strong>
+              <strong id="timer-value">NO TIMER</strong>
+            </span>
+          </div>
+          <div class="hud-metric score-metric">
+            <span class="metric-icon score-icon" aria-hidden="true">★</span>
+            <span class="metric-copy">
+              <span class="hud-label">SCORE</span>
+              <strong id="score-value">0000</strong>
             </span>
           </div>
         </div>
       </div>
 
-      <div class="map-location pickup-label"><span class="location-icon pickup-icon">+</span><span><b>SUPPLY ROOM</b><small>PICKUP POINT</small></span></div>
-      <div class="map-location delivery-label"><span class="location-icon delivery-icon">+</span><span><b>MEDICAL CLINIC</b><small>DELIVERY POINT</small></span></div>
+      <div class="map-location pickup-label" id="pickup-label"><span class="location-icon pickup-icon">+</span><span><b>SUPPLY ROOM</b><small>PICKUP POINT</small></span></div>
+      <div class="map-location delivery-label" id="delivery-label"><span class="location-icon delivery-icon">+</span><span><b>MEDICAL CLINIC</b><small>DELIVERY POINT</small></span></div>
 
       <div class="dispatch-card">
-        <div class="dispatch-heading"><span class="dispatch-indicator"></span> TRAINING RUN <span class="dispatch-order">#01</span></div>
-        <div class="dispatch-route"><span class="route-node node-pickup"></span><span>Supply Room</span><span class="route-dots"></span><span class="route-node node-drop"></span><span>Medical Clinic</span></div>
+        <div class="dispatch-heading"><span class="dispatch-indicator"></span> DISPATCH RUN <span class="dispatch-order" id="dispatch-order">#01</span></div>
+        <div class="dispatch-route"><span class="route-node node-pickup"></span><span id="route-pickup-name">Supply Room</span><span class="route-dots"></span><span class="route-node node-drop"></span><span id="route-dropoff-name">Medical Clinic</span></div>
         <div class="supply-stock" id="supply-stock" aria-label="Medical supplies at the supply room">
           <span class="stock-heading">SUPPLIES</span>
-          <span class="stock-chip" data-supply-id="first-aid-kit" aria-label="First Aid Kit"><span class="stock-code">FA</span></span>
-          <span class="stock-chip" data-supply-id="medicine-box" aria-label="Medicine Box"><span class="stock-code">RX</span></span>
-          <span class="stock-chip" data-supply-id="oxygen-cylinder" aria-label="Oxygen Cylinder"><span class="stock-code">O2</span></span>
-          <span class="stock-chip" data-supply-id="emergency-medical-bag" aria-label="Emergency Medical Bag"><span class="stock-code">EM</span></span>
         </div>
-        <button class="start-button" id="start-button" type="button"><span>Begin training</span><span aria-hidden="true">→</span></button>
+        <button class="start-button" id="start-button" type="button"><span>Begin Level</span><span aria-hidden="true">→</span></button>
       </div>
 
       <div class="map-legend" aria-label="Map legend">
@@ -102,6 +105,16 @@
       </div>
 
       <div class="delivery-toast hidden" id="delivery-toast" role="status">Medical kit delivered!</div>
+
+      <div class="screen-overlay" id="screen-overlay" aria-live="polite">
+        <section class="screen-panel" role="dialog" aria-modal="true" aria-labelledby="screen-title">
+          <div class="screen-kicker" id="screen-kicker">MEDIROUTE DISPATCH</div>
+          <h1 id="screen-title">Emergency Supply Dispatch</h1>
+          <p id="screen-body"></p>
+          <div class="screen-content" id="screen-content"></div>
+          <div class="screen-actions" id="screen-actions"></div>
+        </section>
+      </div>
     </section>
 
     <footer class="footer">
